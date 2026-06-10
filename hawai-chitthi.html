@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAWAI CHITTHI ✈ Sky Mail — catch planes · send letters · sky bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --paper:#ECE9E2; --ink:#141414; --sky:#BFE0F7; --skydeep:#9CCEF2;
+  --cream:#F6EFC9; --yellow:#F2C230; --red:#DF3B3B; --green:#3E9B5F;
+  --px:'Silkscreen',monospace; --mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:var(--mono);color:var(--ink);background:var(--paper);
+  background-image:radial-gradient(rgba(20,20,20,.07) 1px,transparent 1px);
+  background-size:7px 7px;min-height:100vh;font-size:14px;line-height:1.5;
+}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:var(--mono);font-size:14px}
+::selection{background:var(--yellow)}
+
+/* ---------- pixel UI primitives ---------- */
+.win{background:#fff;border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);margin-bottom:22px}
+.win-bar{
+  display:flex;align-items:center;gap:8px;height:26px;padding:0 8px;
+  border-bottom:2px solid var(--ink);
+  background:repeating-linear-gradient(0deg,#fff 0 2px,var(--ink) 2px 3px,#fff 3px 5px);
+}
+.win-bar .box{width:13px;height:13px;border:2px solid var(--ink);background:#fff;flex:none}
+.win-bar .ttl{font-family:var(--px);font-size:11px;letter-spacing:.06em;background:#fff;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win-body{padding:16px}
+.btn{
+  font-family:var(--px);font-size:12px;padding:9px 16px;background:#fff;
+  border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .05s;
+}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.yl{background:var(--yellow)} .btn.rd{background:var(--red);color:#fff} .btn.gr{background:var(--green);color:#fff} .btn.sk{background:var(--sky)}
+.btn.big{font-size:15px;padding:13px 22px;width:100%}
+.tag{display:inline-block;font-family:var(--px);font-size:9px;padding:3px 7px;border:2px solid var(--ink);background:var(--cream);margin:2px}
+.tag.yl{background:var(--yellow)} .tag.rd{background:var(--red);color:#fff} .tag.gr{background:var(--green);color:#fff} .tag.sk{background:var(--sky)}
+input[type=text],input[type=number],select,textarea{width:100%;padding:9px 10px;border:2px solid var(--ink);background:#fff}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--yellow)}
+.lbl{font-family:var(--px);font-size:9px;letter-spacing:.08em;display:block;margin:12px 0 5px;text-transform:uppercase}
+.dim{color:#5c5c5c;font-size:12.5px}
+.hr{border:none;border-top:2px dashed var(--ink);margin:14px 0;opacity:.35}
+
+/* ---------- header ---------- */
+header{padding:26px 16px 6px;text-align:center;position:relative}
+header h1{font-family:var(--px);font-size:clamp(22px,6vw,44px);font-weight:700;letter-spacing:.02em}
+header h1 .y{color:var(--yellow);text-shadow:2px 2px 0 var(--ink)}
+header .sub{font-size:12.5px;margin-top:4px}
+header .sub b{background:var(--yellow);padding:0 5px}
+.statusline{font-family:var(--px);font-size:9px;margin-top:8px;color:#555}
+.statusline .on{color:var(--green)}
+.langsw{
+  position:absolute;top:10px;right:14px;display:flex;border:2px solid var(--ink);
+  box-shadow:3px 3px 0 var(--ink);background:#fff;z-index:30;
+}
+.langsw button{font-family:var(--px);font-size:10px;padding:5px 9px;border:none;background:#fff}
+.langsw button.on{background:var(--ink);color:#fff}
+
+/* ---------- tabs ---------- */
+nav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:16px 10px;position:sticky;top:0;z-index:20;
+  background:linear-gradient(var(--paper) 75%,transparent)}
+nav .btn{font-size:11px}
+nav .btn.active{background:var(--ink);color:#fff;box-shadow:3px 3px 0 var(--yellow)}
+nav .btn .bub{display:inline-block;min-width:16px;font-size:9px;background:var(--red);color:#fff;border:1px solid var(--ink);margin-left:4px;padding:0 2px}
+main{max-width:1060px;margin:0 auto;padding:6px 16px 80px}
+.page{display:none}.page.on{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+
+/* ---------- sky / radar ---------- */
+.skywin .win-body{background:var(--sky);padding:12px}
+canvas#radar{width:100%;display:block;background:var(--sky);image-rendering:pixelated}
+.radfoot{display:flex;justify-content:space-between;font-family:var(--px);font-size:9px;padding:8px 4px 2px;flex-wrap:wrap;gap:6px}
+.strip{display:flex;justify-content:space-between;gap:12px;align-items:center;border:2px solid var(--ink);background:#fff;padding:10px 12px;margin-bottom:10px;box-shadow:3px 3px 0 rgba(20,20,20,.25)}
+.strip.catchable{background:var(--cream);box-shadow:3px 3px 0 var(--yellow),3px 3px 0 2px var(--ink)}
+.strip .cs{font-family:var(--px);font-size:13px}
+.strip .info{font-size:11.5px;color:#444}
+.catchbtn{font-family:var(--px);font-size:11px;padding:8px 12px;border:2px solid var(--ink);background:var(--yellow);box-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.catchbtn:active{transform:translate(2px,2px);box-shadow:none}
+
+/* ---------- letters ---------- */
+.note{border:2px solid var(--ink);background:var(--cream);padding:14px;margin-bottom:14px;box-shadow:4px 4px 0 var(--ink);position:relative}
+.note .stamp{position:absolute;top:8px;right:8px;width:42px;height:50px;border:2px dashed var(--ink);background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:20px}
+.note .from{font-family:var(--px);font-size:11px;padding-right:50px}
+.note .route{font-size:11px;color:#555;margin:4px 0 8px}
+.note .txt{font-size:14px;border-top:2px dashed rgba(20,20,20,.3);padding-top:8px;word-wrap:break-word}
+.note.flying{background:#fff}
+.note .prog{height:10px;border:2px solid var(--ink);background:#fff;margin-top:8px}
+.note .prog i{display:block;height:100%;background:repeating-linear-gradient(45deg,var(--yellow) 0 6px,var(--ink) 6px 8px)}
+canvas#wmap{width:100%;display:block;background:var(--skydeep);image-rendering:pixelated}
+
+/* ---------- fleet ---------- */
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.fcard{border:2px solid var(--ink);background:#fff;padding:12px;box-shadow:3px 3px 0 var(--ink);text-align:center}
+.fcard .pl{font-size:26px}
+.fcard .cs{font-family:var(--px);font-size:11px;margin:4px 0 2px}
+.fcard .al{font-size:11px;color:#555}
+
+/* ---------- bingo ---------- */
+.tcard{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0}
+.tcell{border:2px solid var(--ink);background:#fff;min-height:64px;padding:6px 4px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--px);font-size:9px;line-height:1.35;position:relative}
+.tcell.hit{background:var(--yellow)}
+.tcell.hit::after{content:"✖";position:absolute;font-size:30px;color:var(--red);opacity:.85}
+.player{display:flex;justify-content:space-between;border-bottom:2px dashed rgba(20,20,20,.3);padding:7px 2px;font-size:13px}
+.player b{font-family:var(--px);font-size:11px}
+
+/* ---------- overlays ---------- */
+#splash,#flash{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:rgba(236,233,226,.96);padding:20px}
+#splash.on,#flash.on{display:flex}
+#flash .win{max-width:440px;text-align:center}
+#flash .big-em{font-size:60px;animation:bob 1s infinite alternate}
+@keyframes bob{to{transform:translateY(-10px)}}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:90;display:none;border:2px solid var(--ink);background:var(--ink);color:#fff;padding:10px 16px;font-family:var(--px);font-size:10px;max-width:92vw;box-shadow:4px 4px 0 var(--yellow)}
+.toast.on{display:block}
+.setuplist{font-size:13px;line-height:1.8;margin:10px 0 10px 18px}
+.setuplist code{background:var(--cream);border:1px solid var(--ink);padding:0 4px;font-size:12px}
+.candidate{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--ink);padding:8px 10px;margin-bottom:8px;background:#fff;cursor:pointer}
+.candidate.sel{background:var(--yellow)}
+.candidate .cs{font-family:var(--px);font-size:11px}
+.pillrow{display:flex;flex-wrap:wrap;gap:0;margin-top:4px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="langsw"><button id="lEn" class="on">EN</button><button id="lHi">हिं</button></div>
+  <h1>HAWAI <span class="y">CHITTHI</span> ✈</h1>
+  <div class="sub" data-i="tagline"></div>
+  <div class="statusline" id="statusline">connecting…</div>
+</header>
+
+<nav id="nav">
+  <button class="btn active" data-p="sky">SKY 🛩</button>
+  <button class="btn" data-p="post">POST ✉</button>
+  <button class="btn" data-p="inbox">INBOX 📬 <span class="bub" id="inboxBub" style="display:none">0</span></button>
+  <button class="btn" data-p="fleet">FLEET 🛬</button>
+  <button class="btn" data-p="tambola" id="navBingo">BINGO 🎟</button>
+</nav>
+
+<main>
+
+<!-- ================= SKY ================= -->
+<div class="page on" id="pg-sky">
+  <div class="grid2">
+    <div>
+      <div class="win skywin">
+        <div class="win-bar"><span class="box"></span><span class="ttl">SKY RADAR — <span id="radLoc">…</span></span></div>
+        <div class="win-body">
+          <canvas id="radar" width="640" height="480"></canvas>
+          <div class="radfoot">
+            <span><span data-i="ring"></span> <span id="ringLbl">25</span>km</span>
+            <span id="lastUpd">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="win">
+        <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_loc"></span></div>
+        <div class="win-body">
+          <button class="btn sk" id="btnDetect" style="width:100%">📍 <span data-i="detect"></span></button>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px">
+            <input id="inLat" type="number" step="any" placeholder="lat">
+            <input id="inLon" type="number" step="any" placeholder="lon">
+            <button class="btn" id="btnGo">SET</button>
+          </div>
+          <div class="pillrow" id="cityChips"></div>
+          <label class="lbl" data-i="radius"></label>
+          <select id="selRadius">
+            <option value="50">50 km</option><option value="100" selected>100 km</option>
+            <option value="150">150 km</option><option value="200">200 km</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="win">
+        <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_catch"></span></div>
+        <div class="win-body">
+          <div class="dim" style="margin-bottom:10px" data-i="catch_expl"></div>
+          <div id="strips"><div class="dim" data-i="set_loc"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= POST ================= -->
+<div class="page" id="pg-post">
+  <div class="grid2">
+    <div class="win">
+      <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_compose"></span></div>
+      <div class="win-body">
+        <div><span data-i="stamps"></span>: <span class="tag yl" id="stampCount">0</span> <span class="dim" data-i="earn_hint"></span></div>
+        <label class="lbl" data-i="send_to"></label>
+        <select id="toType"></select>
+        <div id="toCityWrap">
+          <label class="lbl" data-i="dest_city"></label>
+          <select id="toCity"></select>
+        </div>
+        <div id="toUserWrap" style="display:none">
+          <label class="lbl">username</label>
+          <input id="toUser" type="text" placeholder="exact username">
+        </div>
+        <label class="lbl" data-i="message"></label>
+        <textarea id="msgTxt" rows="3" maxlength="200" placeholder="Hello from my balcony! 🌅"></textarea>
+        <label class="lbl" data-i="pick_carrier"></label>
+        <button class="btn" id="btnFindCarrier" style="width:100%">🔎 <span data-i="find_flights"></span></button>
+        <div id="carriers" style="margin-top:10px"></div>
+        <hr class="hr">
+        <button class="btn yl big" id="btnSend" disabled>✉ <span data-i="send_btn"></span></button>
+      </div>
+    </div>
+    <div class="win">
+      <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_sent"></span></div>
+      <div class="win-body" id="sentList"><div class="dim" data-i="no_sent"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= INBOX ================= -->
+<div class="page" id="pg-inbox">
+  <div class="win skywin">
+    <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_map"></span></div>
+    <div class="win-body"><canvas id="wmap" width="960" height="448"></canvas></div>
+  </div>
+  <div class="win">
+    <div class="win-bar"><span class="box"></span><span class="ttl">RECEIVED ✉</span></div>
+    <div class="win-body" id="inboxList"><div class="dim" data-i="no_inbox"></div></div>
+  </div>
+</div>
+
+<!-- ================= FLEET ================= -->
+<div class="page" id="pg-fleet">
+  <div class="win">
+    <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_fleet"></span></div>
+    <div class="win-body">
+      <div style="margin-bottom:14px">
+        <span class="tag yl" id="stampCount2">0 STAMPS</span>
+        <span class="tag" id="fleetCount">0</span>
+        <span class="tag sk" data-i="r_dom"></span><span class="tag gr" data-i="r_for"></span><span class="tag rd" data-i="r_cargo"></span>
+      </div>
+      <div class="fleet" id="fleetGrid"><div class="dim" data-i="fleet_empty"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BINGO ================= -->
+<div class="page" id="pg-tambola">
+  <div class="grid2">
+    <div class="win">
+      <div class="win-bar"><span class="box"></span><span class="ttl" data-i="w_bingo"></span></div>
+      <div class="win-body" id="tlobby">
+        <div class="dim" style="margin-bottom:10px" data-i="bingo_expl"></div>
+        <button class="btn yl" id="btnRoomCreate" style="width:100%">➕ <span data-i="create_room"></span></button>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px">
+          <input id="roomCode" type="text" placeholder="4-LETTER CODE" maxlength="4" style="text-transform:uppercase">
+          <button class="btn" id="btnRoomJoin">JOIN</button>
+        </div>
+      </div>
+      <div class="win-body" id="tgame" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="tag yl" id="tRoomLbl">ROOM ----</span>
+          <button class="btn" id="btnRoomLeave" style="font-size:9px;padding:6px 10px">LEAVE</button>
+        </div>
+        <div class="tcard" id="tcard"></div>
+        <div class="dim" data-i="bingo_hint"></div>
+        <div id="tWin"></div>
+      </div>
+    </div>
+    <div class="win">
+      <div class="win-bar"><span class="box"></span><span class="ttl">PLAYERS</span></div>
+      <div class="win-body" id="tPlayers"><div class="dim" data-i="join_first"></div></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- ================= SETUP SPLASH ================= -->
+<div id="splash" class="on">
+  <div class="win" style="max-width:560px;max-height:92vh;overflow:auto">
+    <div class="win-bar"><span class="box"></span><span class="ttl">SETUP — HAWAI CHITTHI · SKY MAIL</span></div>
+    <div class="win-body" id="splashBody"></div>
+  </div>
+</div>
+
+<div id="flash"><div class="win">
+  <div class="win-bar"><span class="box"></span><span class="ttl" id="flashTtl">ALERT</span></div>
+  <div class="win-body">
+    <div class="big-em" id="flashEm">✈️</div>
+    <h3 style="font-family:var(--px);font-size:16px;margin:10px 0" id="flashH"></h3>
+    <p id="flashP" style="margin-bottom:14px"></p>
+    <button class="btn yl" onclick="document.getElementById('flash').classList.remove('on')">OK!</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ╔══════════════════════════════════════════════════╗
+   ║  FIREBASE CONFIG — paste your config here         ║
+   ║  (console.firebase.google.com → project settings) ║
+   ╚══════════════════════════════════════════════════╝ */
+const FIREBASE_CONFIG = {
+  // apiKey: "…", authDomain: "…", projectId: "…",
+  // storageBucket: "…", messagingSenderId: "…", appId: "…"
+};
+const TIME_SCALE = 60; // 60 = letters fly 60x faster than real flights (testing). Set 1 for real-time.
+
+/* ============ i18n ============ */
+const I18N={
+en:{
+  tagline:'<b>catch</b> real planes · send <b>sky mail</b> · play <b>sky bingo</b> — powered by live flights above you',
+  ring:'rings every',w_loc:'LOCATION',detect:'DETECT MY LOCATION',radius:'search radius',
+  w_catch:'CATCH ZONE — planes near you',
+  catch_expl:'When a plane comes within <b>20 km</b>, CATCH opens → it joins your fleet + you earn <b>stamps</b>',
+  set_loc:'Set your location first…',no_flights:'No flights in this radius right now. Try a bigger radius or evening hours 🌆',
+  km_away:'km away',caught:'CAUGHT ✓',
+  w_compose:'WRITE A NEW LETTER',stamps:'Stamps',earn_hint:'(earn by catching planes)',
+  send_to:'send to',opt_city:'Random stranger — in a city',opt_user:'Specific user (by username)',
+  dest_city:'destination city',message:'message (200 chars)',
+  pick_carrier:'pick a carrier — a flight heading that way',find_flights:'FIND FLIGHTS GOING THAT WAY',
+  send_btn:'SEND LETTER (1 STAMP)',w_sent:'MY SENT LETTERS',no_sent:'No letters sent yet.',
+  w_map:'WORLD MAP — where your mail came from & travelled to',no_inbox:'Nothing yet. Share the app with friends! 📨',
+  w_fleet:'MY FLEET — caught aircraft',r_dom:'domestic +1',r_for:'international +2',r_cargo:'cargo/special +3',
+  fleet_empty:'Go to the Sky tab and catch your first plane!',
+  w_bingo:'SKY BINGO ROOM',bingo:'BINGO',
+  bingo_expl:'Real planes overhead mark your card. First full ROW wins (+3 stamps). Share the code with friends anywhere in the world!',
+  bingo_hint:'As planes pass by, matching cells get ✖ automatically…',
+  create_room:'CREATE ROOM',join_first:'Join a room first.',
+  caught_t:'CAUGHT!',gotcha:'GOTCHA!',sent_t:'LETTER IS FLYING!',bon:'BON VOYAGE',
+  sent_sub:(c,cs,km)=>`Riding ${cs} towards ${c} · a ${km} km journey`,
+  mail_t:'YOU GOT MAIL!',mail_ttl:'MAIL!',mail_sub:(n,c)=>`${n} sent you a letter from ${c} — check your Inbox!`,
+  win_t:'FULL ROW! BINGO!',win_sub:'+3 stamps earned',winner:'WINNER',
+  you_won:'YOU WON! +3 STAMPS',won:(n)=>`${n} won!`,
+  on_flight:(cs)=>`✈ riding ${cs}`,next_stop:(t)=>`next stop ~${t}`,
+  layover:'LAYOVER — needs a connection!',choose_conn:'CHOOSE CONNECTING FLIGHT',
+  delivered:(n,km)=>`DELIVERED ✓ ${n} flight${n>1?'s':''} · ${km} km`,hop:'hop',
+  from:'FROM',flew:(km,n,r)=>`flew ${km} km on ${n} flight${n>1?'s':''}: ${r}`,
+  finding:'Searching for flights near the layover point…',
+  no_conn:'No flights heading that way there right now — try again in a bit',
+  conn_prompt:(list,city,dir)=>`Choose a connecting flight (number):\n${list}\n\nDestination ${city} is to the ${dir}`,
+  loaded:(cs)=>`✈ Loaded onto ${cs} — off it goes!`,
+  delivered_toast:(c)=>`📬 Your letter reached ${c}!`,
+  no_dir:(c,d)=>`No flight heading towards ${c} (${d}) right now. Refresh in a bit or widen the radius.`,
+  opensky_busy:(e)=>`OpenSky is busy (${e}) — will retry`,
+  loc_fail:(e)=>`Couldn't get location: ${e}`,valid_latlon:'Enter a valid lat/lon',
+  set_loc_first:'Set your location first (Sky tab)',need_user:'Enter a username',
+  user_404:(n)=>`User "${n}" not found`,write_msg:'Write a message first!',
+  no_stamps:'Out of stamps! Catch a plane first 🎯',
+  code4:'Enter a 4-letter code',room_404:(c)=>`Room "${c}" not found`,
+  geo_no:'No geolocation — enter manually',name_short:'At least 3 characters',
+  cfg_parse:'Could not parse — paste the whole {...} object',cfg_miss:'apiKey/projectId missing in config',
+  tum:'you',online:(n,c)=>`<span class="on">●</span> online as <b>${n}</b> · ${c}`,
+  upd:'upd',anon_err:'Did you enable Anonymous auth? — ',
+  s1:'STEP 1 — CONNECT FIREBASE 🔌',
+  s1l:`<li><a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → <b>Add project</b> (any name)</li>
+  <li>Build → <b>Authentication</b> → Get started → <b>Anonymous</b> → Enable</li>
+  <li>Build → <b>Firestore Database</b> → Create → <b>Test mode</b></li>
+  <li>Project settings ⚙ → Your apps → <b>&lt;/&gt; Web</b> → register → copy <code>firebaseConfig</code></li>`,
+  s1p:'paste your firebaseConfig here (JSON or JS object)',
+  s2:'STEP 2 — YOUR PIXEL NAME ✏️',s2u:'username (share this with friends)',s2c:'home city',start:'START ✈',
+},
+hi:{
+  tagline:'planes <b>pakdo</b> · <b>hawai chitthi</b> bhejo · <b>sky tambola</b> khelo — sab REAL flights se',
+  ring:'har ring',w_loc:'LOCATION',detect:'MERI LOCATION DHUNDHO',radius:'radius',
+  w_catch:'CATCH ZONE — paas waale planes',
+  catch_expl:'Plane <b>20 km</b> ke andar aaye toh CATCH khulta hai → fleet + <b>stamps</b> milte hain',
+  set_loc:'Pehle location set karo…',no_flights:'Is radius mein abhi koi flight nahi. Radius badhao ya shaam ko try karo 🌆',
+  km_away:'km door',caught:'PAKDA ✓',
+  w_compose:'NAYI CHITTHI LIKHO',stamps:'Stamps',earn_hint:'(planes catch karke kamao)',
+  send_to:'kisko bhejni hai',opt_city:'Random stranger — kisi city mein',opt_user:'Specific user (username se)',
+  dest_city:'destination city',message:'message (200 chars)',
+  pick_carrier:'carrier flight chuno — jo us taraf ja rahi ho',find_flights:'US TARAF JAANE WALI FLIGHTS',
+  send_btn:'CHITTHI BHEJO (1 STAMP)',w_sent:'MERI BHEJI HUI CHITTHIYAN',no_sent:'Abhi koi chitthi nahi bheji.',
+  w_map:'WORLD MAP — chitthiyan kahan se aayi / kahan tak pahunchi',no_inbox:'Koi chitthi nahi aayi abhi. Doston ko app bhejo! 📨',
+  w_fleet:'MERA FLEET — caught aircraft',r_dom:'domestic +1',r_for:'international +2',r_cargo:'cargo/special +3',
+  fleet_empty:'Sky tab mein jao aur pehla plane pakdo!',
+  w_bingo:'SKY TAMBOLA ROOM',bingo:'TAMBOLA',
+  bingo_expl:'Asli planes tumhara card kaat-te hain. Pehli poori ROW = WIN (+3 stamps). Duniya mein kahin bhi doston ko code bhejo!',
+  bingo_hint:'Planes guzarte hi matching cells ✖ hoti jayengi…',
+  create_room:'ROOM BANAO',join_first:'Pehle room join karo.',
+  caught_t:'PAKDA!',gotcha:'GOTCHA!',sent_t:'CHITTHI UDD GAYI!',bon:'BON VOYAGE',
+  sent_sub:(c,cs,km)=>`${c} ki taraf ${cs} pe sawaar · ${km} km ka safar`,
+  mail_t:'CHITTHI AAYI!',mail_ttl:'MAIL!',mail_sub:(n,c)=>`${n} ne ${c} se bheji — Inbox dekho!`,
+  win_t:'FULL ROW! TAMBOLA!',win_sub:'+3 stamps mil gaye',winner:'WINNER',
+  you_won:'TUM JEET GAYE! +3 STAMPS',won:(n)=>`${n} jeet gaya!`,
+  on_flight:(cs)=>`✈ ${cs} pe sawaar`,next_stop:(t)=>`agla stop ~${t}`,
+  layover:'LAYOVER — connection chahiye!',choose_conn:'CONNECTING FLIGHT CHUNO',
+  delivered:(n,km)=>`DELIVERED ✓ ${n} flight${n>1?'s':''} · ${km} km`,hop:'hop',
+  from:'FROM',flew:(km,n,r)=>`${km} km uda ke aayi · ${n} flight${n>1?'s':''}: ${r}`,
+  finding:'Layover point ke paas flights dhundh raha hoon…',
+  no_conn:'Wahan abhi koi flight us direction mein nahi — thodi der baad try karo',
+  conn_prompt:(list,city,dir)=>`Connecting flight chuno (number):\n${list}\n\nDestination ${city} hai ${dir} mein`,
+  loaded:(cs)=>`✈ ${cs} pe load ho gayi — chal padi!`,
+  delivered_toast:(c)=>`📬 Tumhari chitthi ${c} pahunch gayi!`,
+  no_dir:(c,d)=>`Abhi koi flight ${c} (${d}) ki taraf nahi ja rahi. Thodi der mein try karo ya radius badhao.`,
+  opensky_busy:(e)=>`OpenSky busy hai (${e}) — auto retry hoga`,
+  loc_fail:(e)=>`Location nahi mili: ${e}`,valid_latlon:'Valid lat/lon daalo',
+  set_loc_first:'Pehle location set karo (Sky tab)',need_user:'Username daalo',
+  user_404:(n)=>`User "${n}" nahi mila`,write_msg:'Message toh likho!',
+  no_stamps:'Stamps khatam! Pehle plane pakdo 🎯',
+  code4:'4-letter code daalo',room_404:(c)=>`Room "${c}" nahi mila`,
+  geo_no:'Geolocation nahi — manually daalo',name_short:'Kam se kam 3 characters',
+  cfg_parse:'Config parse nahi hua — pura {...} object paste karo',cfg_miss:'apiKey/projectId missing hai',
+  tum:'tum',online:(n,c)=>`<span class="on">●</span> online as <b>${n}</b> · ${c}`,
+  upd:'upd',anon_err:'Anonymous auth enable kiya? — ',
+  s1:'STEP 1 — FIREBASE JODO 🔌',
+  s1l:`<li><a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → <b>Add project</b></li>
+  <li>Build → <b>Authentication</b> → Get started → <b>Anonymous</b> → Enable</li>
+  <li>Build → <b>Firestore Database</b> → Create → <b>Test mode</b></li>
+  <li>Project settings ⚙ → Your apps → <b>&lt;/&gt; Web</b> → register → <code>firebaseConfig</code> copy karo</li>`,
+  s1p:'firebaseConfig yahan paste karo (JSON ya JS object)',
+  s2:'STEP 2 — TUMHARA PIXEL NAAM ✏️',s2u:'username (doston ko yahi batana)',s2c:'home city',start:'START ✈',
+}};
+let LANG='en';
+try{LANG=localStorage.getItem('hc_lang')||'en';}catch(e){}
+const t=k=>{const v=I18N[LANG][k]??I18N.en[k];return v??k;};
+function applyLang(){
+  document.querySelectorAll('[data-i]').forEach(el=>{el.innerHTML=t(el.dataset.i);});
+  $('toType').innerHTML=`<option value="city">${t('opt_city')}</option><option value="user">${t('opt_user')}</option>`;
+  $('navBingo').innerHTML=t('bingo')+' 🎟 ';
+  $('lEn').classList.toggle('on',LANG==='en');$('lHi').classList.toggle('on',LANG==='hi');
+  renderStrips();renderSent();renderInbox();renderFleet();
+}
+function setLang(l){LANG=l;try{localStorage.setItem('hc_lang',l);}catch(e){}applyLang();}
+
+const $=id=>document.getElementById(id);
+const R_EARTH=6371;
+const now=()=>Date.now();
+
+/* ============ geo math (km) ============ */
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+function distKm(a,b,c,d){const p1=rad(a),p2=rad(c),dp=rad(c-a),dl=rad(d-b);
+  const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return 2*R_EARTH*Math.asin(Math.sqrt(h));}
+function brgTo(a,b,c,d){const p1=rad(a),p2=rad(c),dl=rad(d-b);
+  return (deg(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl)))+360)%360;}
+function movePoint(lat,lon,brg,dKm){const p1=rad(lat),l1=rad(lon),b=rad(brg),dr=dKm/R_EARTH;
+  const p2=Math.asin(Math.sin(p1)*Math.cos(dr)+Math.cos(p1)*Math.sin(dr)*Math.cos(b));
+  const l2=l1+Math.atan2(Math.sin(b)*Math.sin(dr)*Math.cos(p1),Math.cos(dr)-Math.sin(p1)*Math.sin(p2));
+  return [deg(p2),((deg(l2)+540)%360)-180];}
+function angDiff(a,b){let d=Math.abs(a-b)%360;return d>180?360-d:d;}
+const bearName=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(((d%360)+360)%360/45)%8];
+const fmtT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+
+/* ============ airlines (global) ============ */
+const AIRLINES={
+  IGO:'IndiGo',AIC:'Air India',AXB:'AI Express',SEJ:'SpiceJet',AKJ:'Akasa Air',
+  UAE:'Emirates',QTR:'Qatar Airways',ETD:'Etihad',SVA:'Saudia',GFA:'Gulf Air',OMA:'Oman Air',KAC:'Kuwait Airways',MSR:'EgyptAir',ELY:'El Al',
+  BAW:'British Airways',DLH:'Lufthansa',AFR:'Air France',KLM:'KLM',IBE:'Iberia',SWR:'Swiss',AUA:'Austrian',SAS:'SAS',FIN:'Finnair',
+  TAP:'TAP Portugal',LOT:'LOT Polish',AEE:'Aegean',VIR:'Virgin Atlantic',EIN:'Aer Lingus',THY:'Turkish Airlines',AFL:'Aeroflot',
+  RYR:'Ryanair',EZY:'easyJet',WZZ:'Wizz Air',VLG:'Vueling',PGT:'Pegasus',
+  UAL:'United',AAL:'American',DAL:'Delta',SWA:'Southwest',JBU:'JetBlue',ACA:'Air Canada',ASA:'Alaska',
+  SIA:'Singapore Airlines',CPA:'Cathay Pacific',ANA:'ANA',JAL:'Japan Airlines',KAL:'Korean Air',AAR:'Asiana',
+  THA:'Thai Airways',MAS:'Malaysia Airlines',GIA:'Garuda',AXM:'AirAsia',CES:'China Eastern',CSN:'China Southern',CCA:'Air China',EVA:'EVA Air',
+  QFA:'Qantas',JST:'Jetstar',ANZ:'Air New Zealand',ETH:'Ethiopian',KQA:'Kenya Airways',RAM:'Royal Air Maroc',SAA:'South African',
+  TAM:'LATAM',GLO:'Gol',AZU:'Azul',ARG:'Aerolineas Arg',AMX:'Aeromexico',
+  FDX:'FedEx',UPS:'UPS',GTI:'Atlas Air',CLX:'Cargolux',ABW:'AirBridgeCargo',CKS:'Kalitta'};
+const GRP={
+  india:['IGO','AIC','AXB','SEJ','AKJ'],
+  euro:['BAW','DLH','AFR','KLM','IBE','SWR','AUA','SAS','FIN','TAP','LOT','AEE','VIR','EIN'],
+  us:['UAL','AAL','DAL','SWA','JBU','ASA','ACA'],
+  asia:['SIA','CPA','ANA','JAL','KAL','AAR','THA','MAS','GIA','AXM','CES','CSN','CCA','EVA'],
+  me3:['UAE','QTR','ETD'],
+  lowcost:['RYR','EZY','WZZ','VLG','PGT','IGO','AKJ','SWA','JBU','AXM','JST'],
+  cargo:['FDX','UPS','GTI','CLX','ABW','CKS']};
+const pre3=cs=>(cs||'').slice(0,3).toUpperCase();
+const airlineName=cs=>AIRLINES[pre3(cs)]||null;
+const inGrp=(cs,g)=>GRP[g].includes(pre3(cs));
+function rarityOf(p){
+  if(inGrp(p.callsign,'cargo'))return['cargo/special',3,'rd','📦'];
+  if(S.country&&p.country&&p.country!==S.country)return['international',2,'gr','🌍'];
+  return['domestic',1,'sk','🏠'];}
+
+/* ============ world cities [name,lat,lon,country(OpenSky origin name)] ============ */
+const WORLD=[
+['Delhi',28.61,77.21,'India'],['Mumbai',19.08,72.88,'India'],['Bengaluru',12.97,77.59,'India'],['Hyderabad',17.39,78.49,'India'],
+['Chennai',13.08,80.27,'India'],['Kolkata',22.57,88.36,'India'],['Patna',25.59,85.14,'India'],['Pune',18.52,73.86,'India'],
+['Ahmedabad',23.02,72.57,'India'],['Lucknow',26.85,80.95,'India'],
+['Dubai',25.20,55.27,'United Arab Emirates'],['Doha',25.29,51.53,'Qatar'],['Riyadh',24.71,46.68,'Saudi Arabia'],['Istanbul',41.01,28.98,'Turkey'],
+['Singapore',1.35,103.82,'Singapore'],['Bangkok',13.76,100.50,'Thailand'],['Kuala Lumpur',3.14,101.69,'Malaysia'],['Jakarta',-6.21,106.85,'Indonesia'],
+['Manila',14.60,120.98,'Philippines'],['Hong Kong',22.32,114.17,'Hong Kong'],['Taipei',25.03,121.57,'Taiwan'],
+['Tokyo',35.68,139.69,'Japan'],['Seoul',37.57,126.98,'South Korea'],['Shanghai',31.23,121.47,'China'],['Beijing',39.90,116.41,'China'],
+['London',51.51,-0.13,'United Kingdom'],['Paris',48.86,2.35,'France'],['Berlin',52.52,13.40,'Germany'],['Frankfurt',50.11,8.68,'Germany'],
+['Amsterdam',52.37,4.90,'Netherlands'],['Madrid',40.42,-3.70,'Spain'],['Rome',41.90,12.50,'Italy'],['Zurich',47.38,8.54,'Switzerland'],
+['Vienna',48.21,16.37,'Austria'],['Stockholm',59.33,18.07,'Sweden'],['Warsaw',52.23,21.01,'Poland'],['Moscow',55.76,37.62,'Russia'],
+['New York',40.71,-74.01,'United States'],['Chicago',41.88,-87.63,'United States'],['San Francisco',37.77,-122.42,'United States'],
+['Los Angeles',34.05,-118.24,'United States'],['Toronto',43.65,-79.38,'Canada'],['Vancouver',49.28,-123.12,'Canada'],['Mexico City',19.43,-99.13,'Mexico'],
+['Sao Paulo',-23.55,-46.63,'Brazil'],['Buenos Aires',-34.60,-58.38,'Argentina'],['Lima',-12.05,-77.04,'Peru'],
+['Sydney',-33.87,151.21,'Australia'],['Melbourne',-37.81,144.96,'Australia'],['Auckland',-36.85,174.76,'New Zealand'],
+['Nairobi',-1.29,36.82,'Kenya'],['Cairo',30.04,31.24,'Egypt'],['Lagos',6.52,3.38,'Nigeria'],['Johannesburg',-26.20,28.05,'South Africa'],
+['Addis Ababa',9.03,38.74,'Ethiopia'],['Kathmandu',27.72,85.32,'Nepal'],['Colombo',6.93,79.86,'Sri Lanka'],['Dhaka',23.81,90.41,'Bangladesh']];
+function nearestCity(lat,lon){let best=null,bd=1e9;WORLD.forEach(c=>{const d=distKm(lat,lon,c[1],c[2]);if(d<bd){bd=d;best=c;}});return best;}
+const CHIP_CITIES=['Delhi','Mumbai','London','New York','Dubai','Singapore','Tokyo','Sydney'];
+
+/* ============ pixel world map data ============ */
+const LAND={W:120,H:56,latTop:72,latBot:-60,rows:[]};
+LAND.rows=["81fffffffc4030001ffc1fd3f803c1","ffffffffffedfe0007fc3dfbfffff1","ffffffffffffff0070fc78fffffff7","ffffffffffffff80707871ffffffc8","3ffffffffffffbc000381e1ffffff0","6fffffffffff3c000005c1fffe3c0","703fffffffffb840000fc7fff0180","30fffffffffff8a0001ffffff8020","10ffffffffffffe0003fdfffe0000","ffffffffffff800037ffffe0000","bfffffffffff800077ffffc0000","bffffffefbff80000fffff80000","dffffffec1d9e00001ffffc0000","7fffffffee0e000007fffc0000","47fffffdfe90e000007fff80000","74fffffff90fc000007fff80000","18fffffff01fe000003ffe00000","9ffffffffffe000001ffe00000","1fffffefffff0000010f800000","fffffdfffff8000000fc00000","17fffcfeffff8000000f800000","1fbf8ffffffc000064e000080","178f07dffffc000106e000000","10f8f03dffffc000007c000000","11e0601fffffc00000e0000000","31c06017ffffc0001080000000","880201fffff8000fb80000000","2020401fffff0001fc00000000","c70000fffce0007fc00000000","670000fff800007fc00000000","77600007ff80000ffe00000000","716400003ff80003ffe00000000","5e10400001ff0000fffe00000000","11c03800001ff0001fffe00000000","22820000001ff0000fffc00000000","b00000003ff0000fffc00000000","9c0000013ff00007ffc00000000","801be0000019ff00007ff800000000","1ff0000018ff00007ff000000000","3ffc00000cff00007ff000000000","7ffc00000cfe00003ff000000000","7ffc0000007e00000ff000000000","7ffc0000007e00000ff000000000","7ffc0000003c000007f000000000","7e3c0000003c000007f000000000","3e0000000000000001f000000000","c0380000000000000001f800000000","400000000000000000007800000000","203000000000000000007800000000","100000000000000000003800000000","3800000000","800000000003800000000","19800000000","3800000000","0","0"];
+function lonToX(lon,w){return (lon+180)/360*w;}
+function latToY(lat,h){return (LAND.latTop-lat)/(LAND.latTop-LAND.latBot)*h;}
+
+/* ============ state ============ */
+const S={lat:null,lon:null,city:null,country:null,planes:[],me:null,uid:null,
+  fleet:[],stamps:0,caught:new Set(),sent:[],inbox:[],carrier:null,destResolved:null,
+  room:null,roomUnsub:null,card:null,marks:[],timer:null,fetching:false,_rewarded:false};
+let db=null,auth=null;
+
+/* ============ toast / flash / beep ============ */
+let toastT=null;
+function toast(m){const el=$('toast');el.textContent=m;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),4800);}
+function flash(em,h,p,ttl){$('flashEm').textContent=em;$('flashH').textContent=h;$('flashP').textContent=p;$('flashTtl').textContent=ttl||'ALERT';$('flash').classList.add('on');beep();if(navigator.vibrate)navigator.vibrate([150,80,150]);}
+let actx=null;
+function beep(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
+  [[0,660],[.18,880],[.36,1320]].forEach(([tt,f])=>{const o=actx.createOscillator(),g=actx.createGain();
+  o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+tt);g.gain.exponentialRampToValueAtTime(.18,t0+tt+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+tt+.16);o.connect(g).connect(actx.destination);o.start(t0+tt);o.stop(t0+tt+.2);});}catch(e){}}
+
+/* ============ setup / auth ============ */
+function getCfg(){
+  if(FIREBASE_CONFIG.apiKey)return FIREBASE_CONFIG;
+  try{const s=localStorage.getItem('hc_cfg');if(s)return JSON.parse(s);}catch(e){}
+  return null;
+}
+function showSetup(step,err){
+  const b=$('splashBody');
+  if(step==='cfg'){
+    b.innerHTML=`<h3 style="font-family:var(--px);font-size:14px;margin-bottom:8px">${t('s1')}</h3>
+    <ol class="setuplist">${t('s1l')}</ol>
+    ${err?`<div class="tag rd" style="margin-bottom:8px">⚠ ${err}</div>`:''}
+    <label class="lbl">${t('s1p')}</label>
+    <textarea id="cfgTxt" rows="7" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+    <button class="btn yl big" style="margin-top:12px" id="cfgGo">CONNECT ⚡</button>`;
+    $('cfgGo').onclick=()=>{
+      let raw=$('cfgTxt').value.trim().replace(/^const\s+firebaseConfig\s*=\s*/,'').replace(/;$/,'');
+      let cfg;try{cfg=JSON.parse(raw);}catch(e){try{cfg=Function('return ('+raw+')')();}catch(e2){toast(t('cfg_parse'));return;}}
+      if(!cfg||!cfg.apiKey||!cfg.projectId){toast(t('cfg_miss'));return;}
+      try{localStorage.setItem('hc_cfg',JSON.stringify(cfg));}catch(e){}
+      initFirebase(cfg);
+    };
+  }else if(step==='profile'){
+    b.innerHTML=`<h3 style="font-family:var(--px);font-size:14px;margin-bottom:8px">${t('s2')}</h3>
+    <label class="lbl">${t('s2u')}</label>
+    <input id="unm" type="text" maxlength="16" placeholder="skywatcher_2026">
+    <label class="lbl">${t('s2c')}</label>
+    <select id="ucity">${WORLD.map(c=>`<option>${c[0]}</option>`).join('')}</select>
+    <button class="btn yl big" style="margin-top:14px" id="unmGo">${t('start')}</button>`;
+    $('unmGo').onclick=async()=>{
+      const name=$('unm').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'');
+      if(name.length<3){toast(t('name_short'));return;}
+      const city=WORLD.find(c=>c[0]===$('ucity').value);
+      S.me={name,city:city[0],lat:city[1],lon:city[2],country:city[3],stamps:3,fleet:[],createdAt:now()};
+      await db.collection('users').doc(S.uid).set(S.me);
+      afterLogin();
+    };
+  }
+}
+function initFirebase(cfg){
+  try{
+    firebase.initializeApp(cfg);
+    auth=firebase.auth();db=firebase.firestore();
+    $('statusline').textContent='firebase: signing in…';
+    auth.signInAnonymously().catch(e=>{$('statusline').textContent='auth error';showSetup('cfg',t('anon_err')+e.code);});
+    auth.onAuthStateChanged(async u=>{
+      if(!u)return;
+      S.uid=u.uid;
+      const doc=await db.collection('users').doc(u.uid).get().catch(()=>null);
+      if(doc&&doc.exists){S.me=doc.data();afterLogin();}
+      else showSetup('profile');
+    });
+  }catch(e){showSetup('cfg',e.message);}
+}
+function afterLogin(){
+  $('splash').classList.remove('on');
+  S.stamps=S.me.stamps||0;S.fleet=S.me.fleet||[];
+  S.fleet.forEach(f=>S.caught.add(f.icao24));
+  $('statusline').innerHTML=t('online')(S.me.name,S.me.city);
+  renderFleet();renderStamps();
+  setLocation(S.me.lat,S.me.lon,S.me.city,S.me.country);
+  startTracking();
+  listenLetters();
+  setInterval(tickLetters,15000);
+  tickLetters();
+}
+
+/* ============ tabs / lang ============ */
+document.querySelectorAll('#nav .btn').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('#nav .btn').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+    b.classList.add('active');$('pg-'+b.dataset.p).classList.add('on');
+    if(b.dataset.p==='inbox')drawWorld();
+  };
+});
+$('lEn').onclick=()=>setLang('en');$('lHi').onclick=()=>setLang('hi');
+
+/* ============ location ============ */
+CHIP_CITIES.forEach(n=>{const c=WORLD.find(x=>x[0]===n);const b=document.createElement('button');
+  b.className='tag';b.style.cursor='pointer';b.textContent=n;
+  b.onclick=()=>{setLocation(c[1],c[2],c[0],c[3]);startTracking();};$('cityChips').appendChild(b);});
+function setLocation(lat,lon,label,country){
+  S.lat=+lat;S.lon=+lon;
+  const nc=nearestCity(lat,lon);
+  S.city=label||nc[0];S.country=country||nc[3];
+  $('inLat').value=(+lat).toFixed(4);$('inLon').value=(+lon).toFixed(4);
+  $('radLoc').textContent=S.city+' '+(+lat).toFixed(2)+'°,'+(+lon).toFixed(2)+'°';
+  if(S.uid&&db)db.collection('users').doc(S.uid).update({lat:S.lat,lon:S.lon,city:S.city,country:S.country,lastSeen:now()}).catch(()=>{});
+}
+$('btnDetect').onclick=()=>{
+  if(!navigator.geolocation){toast(t('geo_no'));return;}
+  navigator.geolocation.getCurrentPosition(
+    p=>{setLocation(p.coords.latitude,p.coords.longitude);startTracking();},
+    e=>{toast(t('loc_fail')(e.message));},
+    {enableHighAccuracy:true,timeout:10000});
+};
+$('btnGo').onclick=()=>{const la=+$('inLat').value,lo=+$('inLon').value;
+  if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180){toast(t('valid_latlon'));return;}
+  setLocation(la,lo);startTracking();};
+$('selRadius').onchange=()=>{$('ringLbl').textContent=(+$('selRadius').value/4);if(S.lat!=null)fetchPlanes();};
+
+/* ============ OpenSky fetch ============ */
+async function openskyBox(lat,lon,rKm){
+  const dLat=rKm/111,dLon=rKm/(111*Math.max(Math.cos(rad(lat)),.15));
+  const u=`https://opensky-network.org/api/states/all?lamin=${(lat-dLat).toFixed(3)}&lomin=${Math.max(-180,(lon-dLon)).toFixed(3)}&lamax=${(lat+dLat).toFixed(3)}&lomax=${Math.min(180,(lon+dLon)).toFixed(3)}`;
+  const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  return (d.states||[]).map(st=>{
+    const[icao24,csRaw,country,,,plon,plat,baro,onG,vel,track,,,geo]=st;
+    if(onG||plat==null||plon==null)return null;
+    return{icao24,callsign:(csRaw||'').trim()||icao24.toUpperCase(),country,lat:plat,lon:plon,
+      alt:geo??baro??0,vel:vel||0,track:track||0};
+  }).filter(Boolean);
+}
+async function fetchPlanes(){
+  if(S.lat==null||S.fetching)return;S.fetching=true;
+  try{
+    const rKm=+$('selRadius').value;
+    const raw=await openskyBox(S.lat,S.lon,rKm);
+    S.planes=raw.map(p=>{
+      const d=distKm(S.lat,S.lon,p.lat,p.lon);
+      return Object.assign(p,{dist:d,brg:brgTo(S.lat,S.lon,p.lat,p.lon),catchable:d<=20&&!S.caught.has(p.icao24)});
+    }).filter(p=>p.dist<=rKm).sort((a,b)=>a.dist-b.dist);
+    $('lastUpd').textContent=t('upd')+' '+fmtT(now());
+    renderStrips();tambolaCheck();
+  }catch(e){toast(t('opensky_busy')(e.message));}
+  S.fetching=false;
+}
+function startTracking(){if(S.lat==null)return;fetchPlanes();clearInterval(S.timer);S.timer=setInterval(fetchPlanes,30000);}
+
+/* ============ SKY render + catch ============ */
+function renderStrips(){
+  const box=$('strips');if(!box)return;box.innerHTML='';
+  if(S.lat==null){box.innerHTML=`<div class="dim">${t('set_loc')}</div>`;return;}
+  if(!S.planes.length){box.innerHTML=`<div class="dim">${t('no_flights')}</div>`;return;}
+  S.planes.slice(0,12).forEach(p=>{
+    const a=airlineName(p.callsign),[rn,,rc,rem]=rarityOf(p);
+    const div=document.createElement('div');div.className='strip'+(p.catchable?' catchable':'');
+    div.innerHTML=`<div>
+        <div class="cs">${rem} ${p.callsign}</div>
+        <div class="info">${a?a+' · ':''}${p.country} · ${(p.dist).toFixed(1)}km ${bearName(p.brg)} · ${(p.alt/1000).toFixed(1)}km alt · ${Math.round(p.vel*3.6)}km/h</div>
+        <span class="tag ${rc}" style="font-size:8px">${rn}</span>
+      </div>
+      ${p.catchable?`<button class="catchbtn">🎯 CATCH!</button>`
+        :S.caught.has(p.icao24)?`<span class="tag gr">${t('caught')}</span>`
+        :`<span class="dim" style="font-size:10px;white-space:nowrap">${Math.max(0,p.dist-20).toFixed(0)} ${t('km_away')}</span>`}`;
+    const cb=div.querySelector('.catchbtn');
+    if(cb)cb.onclick=()=>catchPlane(p);
+    box.appendChild(div);
+  });
+}
+async function catchPlane(p){
+  if(S.caught.has(p.icao24))return;
+  const a=airlineName(p.callsign),[rn,pts,,rem]=rarityOf(p);
+  S.caught.add(p.icao24);
+  const entry={icao24:p.icao24,callsign:p.callsign,airline:a||'Unknown',country:p.country,rarity:rn,em:rem,alt:Math.round(p.alt),at:now()};
+  S.fleet.push(entry);S.stamps+=pts;
+  renderFleet();renderStamps();renderStrips();
+  flash(rem,p.callsign+' '+t('caught_t'),`+${pts} stamp${pts>1?'s':''} · ${rn} · ${a||p.country}`,t('gotcha'));
+  await db.collection('users').doc(S.uid).update({fleet:S.fleet,stamps:S.stamps}).catch(()=>{});
+}
+function renderStamps(){$('stampCount').textContent=S.stamps;$('stampCount2').textContent=S.stamps+' STAMPS';}
+function renderFleet(){
+  $('fleetCount').textContent=S.fleet.length;
+  const g=$('fleetGrid');if(!g)return;
+  if(!S.fleet.length){g.innerHTML=`<div class="dim">${t('fleet_empty')}</div>`;return;}
+  g.innerHTML=S.fleet.slice().reverse().map(f=>`<div class="fcard">
+    <div class="pl">${f.em}</div><div class="cs">${f.callsign}</div>
+    <div class="al">${f.airline}<br>${f.country}</div>
+    <span class="tag" style="font-size:8px;margin-top:4px">${f.rarity}</span></div>`).join('');
+}
+
+/* ============ radar canvas ============ */
+const cv=$('radar'),ctx=cv.getContext('2d');
+function drawRadar(){
+  const W=cv.width,H=cv.height,cx=W/2,cy=H/2;
+  const rKm=+($('selRadius').value||100),radR=Math.min(W,H)/2-22,pxKm=radR/rKm;
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='rgba(20,20,20,.55)';ctx.fillStyle='rgba(20,20,20,.7)';ctx.lineWidth=2;
+  for(let i=1;i<=4;i++){ctx.setLineDash(i<4?[3,4]:[]);ctx.beginPath();ctx.arc(cx,cy,radR*i/4,0,7);ctx.stroke();}
+  ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(cx-radR,cy);ctx.lineTo(cx+radR,cy);ctx.moveTo(cx,cy-radR);ctx.lineTo(cx,cy+radR);ctx.stroke();
+  ctx.textAlign='center';ctx.font='bold 12px Silkscreen';
+  ctx.fillText('N',cx,cy-radR-8);ctx.fillText('S',cx,cy+radR+15);ctx.fillText('E',cx+radR+12,cy+4);ctx.fillText('W',cx-radR-12,cy+4);
+  ctx.fillStyle='rgba(242,194,48,.30)';ctx.beginPath();ctx.arc(cx,cy,20*pxKm,0,7);ctx.fill();
+  ctx.strokeStyle='#F2C230';ctx.beginPath();ctx.arc(cx,cy,20*pxKm,0,7);ctx.stroke();
+  ctx.fillStyle='#141414';ctx.fillRect(cx-4,cy-4,8,8);
+  S.planes.forEach(p=>{
+    const dx=Math.sin(rad(p.brg))*p.dist*pxKm, dy=-Math.cos(rad(p.brg))*p.dist*pxKm;
+    const x=cx+dx,y=cy+dy;if(Math.hypot(dx,dy)>radR)return;
+    const col=p.catchable?'#DF3B3B':S.caught.has(p.icao24)?'#3E9B5F':'#141414';
+    const a=(p.track-90)*Math.PI/180;
+    ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*14,y+Math.sin(a)*14);ctx.stroke();
+    ctx.fillStyle=col;ctx.fillRect(x-4,y-4,8,8);
+    if(p.catchable){ctx.strokeStyle='#DF3B3B';ctx.strokeRect(x-9,y-9,18,18);}
+    ctx.fillStyle='#141414';ctx.font='8px Silkscreen';ctx.fillText(p.callsign.slice(0,7),x,y-10);
+  });
+  requestAnimationFrame(drawRadar);
+}
+drawRadar();
+
+/* ============ POST: send letter ============ */
+$('toCity').innerHTML=WORLD.map(c=>`<option>${c[0]}</option>`).join('');
+$('toType').onchange=()=>{const u=$('toType').value==='user';$('toUserWrap').style.display=u?'':'none';$('toCityWrap').style.display=u?'none':'';};
+function destLatLon(){
+  if($('toType').value==='user')return null;
+  const c=WORLD.find(x=>x[0]===$('toCity').value);return{lat:c[1],lon:c[2],city:c[0]};
+}
+$('btnFindCarrier').onclick=async()=>{
+  if(S.lat==null){toast(t('set_loc_first'));return;}
+  let dest=destLatLon();
+  if(!dest){
+    const name=$('toUser').value.trim().toLowerCase();
+    if(!name){toast(t('need_user'));return;}
+    const q=await db.collection('users').where('name','==',name).limit(1).get();
+    if(q.empty){toast(t('user_404')(name));return;}
+    const u=q.docs[0].data();dest={lat:u.lat,lon:u.lon,city:u.city,uid:q.docs[0].id,name:u.name};
+  }
+  S.destResolved=dest;
+  const wantBrg=brgTo(S.lat,S.lon,dest.lat,dest.lon);
+  const cands=S.planes.filter(p=>p.vel>50&&angDiff(p.track,wantBrg)<=75).slice(0,6);
+  const box=$('carriers');S.carrier=null;$('btnSend').disabled=true;
+  if(!cands.length){box.innerHTML=`<div class="dim">${t('no_dir')(dest.city,bearName(wantBrg))}</div>`;return;}
+  box.innerHTML='';
+  cands.forEach(p=>{
+    const d=document.createElement('div');d.className='candidate';
+    const a=airlineName(p.callsign);
+    d.innerHTML=`<div><div class="cs">✈ ${p.callsign}</div><div class="dim" style="font-size:11px">${a?a+' · ':''}heading ${bearName(p.track)} · ${(p.alt/1000).toFixed(1)}km · ${Math.round(p.vel*3.6)}km/h</div></div><span class="tag yl">PICK</span>`;
+    d.onclick=()=>{document.querySelectorAll('.candidate').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');S.carrier=p;$('btnSend').disabled=false;};
+    box.appendChild(d);
+  });
+};
+function hopRange(p){return p.alt>8000?2200:p.alt>4000?1200:600;}
+function makeHop(fromLat,fromLon,dest,plane){
+  const total=distKm(fromLat,fromLon,dest.lat,dest.lon);
+  const seg=Math.min(total,hopRange(plane));
+  const b=brgTo(fromLat,fromLon,dest.lat,dest.lon);
+  const[tl,tn]=movePoint(fromLat,fromLon,b,seg);
+  const hrs=seg/Math.max(plane.vel*3.6,400);
+  return{callsign:plane.callsign,fromLat,fromLon,toLat:tl,toLon:tn,seg:Math.round(seg),
+    departAt:now(),arriveAt:now()+hrs*3600*1000/TIME_SCALE};
+}
+$('btnSend').onclick=async()=>{
+  if(!S.carrier||!S.destResolved)return;
+  if(S.stamps<1){toast(t('no_stamps'));return;}
+  const txt=$('msgTxt').value.trim();
+  if(!txt){toast(t('write_msg'));return;}
+  const dest=S.destResolved;
+  const hop=makeHop(S.lat,S.lon,dest,S.carrier);
+  const letter={fromUid:S.uid,fromName:S.me.name,fromCity:S.city,fromLat:S.lat,fromLon:S.lon,
+    toType:dest.uid?'user':'city',toUid:dest.uid||null,toName:dest.name||null,toCity:dest.city,toLat:dest.lat,toLon:dest.lon,
+    text:txt,hops:[hop],status:'flying',curLat:hop.toLat,curLon:hop.toLon,nextActionAt:hop.arriveAt,
+    totalKm:Math.round(distKm(S.lat,S.lon,dest.lat,dest.lon)),createdAt:now(),claimedBy:null};
+  S.stamps--;renderStamps();
+  await db.collection('users').doc(S.uid).update({stamps:S.stamps}).catch(()=>{});
+  await db.collection('letters').add(letter);
+  const carrierCS=hop.callsign;
+  $('msgTxt').value='';$('carriers').innerHTML='';$('btnSend').disabled=true;S.carrier=null;
+  flash('📮',t('sent_t'),t('sent_sub')(dest.city,carrierCS,letter.totalKm),t('bon'));
+};
+
+/* ============ letters: listen + tick ============ */
+function listenLetters(){
+  db.collection('letters').where('fromUid','==',S.uid).onSnapshot(s=>{
+    S.sent=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.createdAt-a.createdAt);
+    renderSent();drawWorld();
+  });
+  db.collection('letters').where('toUid','==',S.uid).where('status','==','delivered').onSnapshot(s=>{
+    mergeInbox(s.docs.map(d=>({id:d.id,...d.data()})));
+  });
+  db.collection('letters').where('toCity','==',S.me.city).where('toType','==','city').where('status','==','delivered').onSnapshot(s=>{
+    mergeInbox(s.docs.map(d=>({id:d.id,...d.data()})).filter(l=>l.fromUid!==S.uid));
+  });
+}
+let seenInbox=new Set();
+function mergeInbox(arr){
+  arr.forEach(l=>{
+    if(!S.inbox.find(x=>x.id===l.id)){S.inbox.push(l);
+      if(seenInbox.size&&!seenInbox.has(l.id))flash('📬',t('mail_t'),t('mail_sub')(l.fromName,l.fromCity),t('mail_ttl'));
+    }
+    seenInbox.add(l.id);
+  });
+  S.inbox.sort((a,b)=>b.createdAt-a.createdAt);
+  $('inboxBub').style.display=S.inbox.length?'':'none';$('inboxBub').textContent=S.inbox.length;
+  renderInbox();drawWorld();
+}
+async function tickLetters(){
+  for(const l of S.sent){
+    if(l.status==='flying'&&now()>=l.nextActionAt){
+      const remaining=distKm(l.curLat,l.curLon,l.toLat,l.toLon);
+      if(remaining<=400){
+        await db.collection('letters').doc(l.id).update({status:'delivered',deliveredAt:now()}).catch(()=>{});
+        toast(t('delivered_toast')(l.toCity));
+      }else{
+        await db.collection('letters').doc(l.id).update({status:'layover'}).catch(()=>{});
+      }
+    }
+  }
+}
+function renderSent(){
+  const box=$('sentList');if(!box)return;
+  if(!S.sent.length){box.innerHTML=`<div class="dim">${t('no_sent')}</div>`;return;}
+  box.innerHTML='';
+  S.sent.forEach(l=>{
+    const div=document.createElement('div');
+    const flown=l.hops.reduce((s,h)=>s+h.seg,0);
+    const pct=Math.min(99,Math.round(flown/Math.max(l.totalKm,1)*100));
+    div.className='note '+(l.status==='flying'?'flying':'');
+    let body='';
+    if(l.status==='flying'){
+      body=`<div class="prog"><i style="width:${pct}%"></i></div>
+      <div class="dim" style="margin-top:5px">${t('on_flight')(l.hops[l.hops.length-1].callsign)} · ${t('next_stop')(fmtT(l.nextActionAt))}</div>`;
+    }else if(l.status==='layover'){
+      body=`<div class="tag rd">${t('layover')}</div>
+      <button class="btn yl" style="margin-top:8px;width:100%" data-id="${l.id}">🔎 ${t('choose_conn')}</button>`;
+    }else{
+      body=`<div class="tag gr">${t('delivered')(l.hops.length,flown)}</div>`;
+    }
+    div.innerHTML=`<div class="stamp">✈</div><div class="from">→ ${l.toName?'@'+l.toName:l.toCity}</div>
+      <div class="route">${l.fromCity} → ${l.toCity} · ${l.totalKm} km · ${l.hops.length} ${t('hop')}</div>
+      <div class="txt">${esc(l.text)}</div><div style="margin-top:8px">${body}</div>`;
+    const cb=div.querySelector('button[data-id]');
+    if(cb)cb.onclick=()=>chooseConnection(l);
+    box.appendChild(div);
+  });
+}
+async function chooseConnection(l){
+  toast(t('finding'));
+  try{
+    const raw=await openskyBox(l.curLat,l.curLon,250);
+    const wantBrg=brgTo(l.curLat,l.curLon,l.toLat,l.toLon);
+    const cands=raw.filter(p=>p.vel>50&&angDiff(p.track,wantBrg)<=75).slice(0,5);
+    if(!cands.length){toast(t('no_conn'));return;}
+    const names=cands.map((p,i)=>`${i+1}. ${p.callsign} (${bearName(p.track)}, ${Math.round(p.vel*3.6)}km/h)`).join('\n');
+    const pick=prompt(t('conn_prompt')(names,l.toCity,bearName(wantBrg)),'1');
+    if(pick===null)return;
+    const p=cands[(parseInt(pick)||1)-1];if(!p)return;
+    const hop=makeHop(l.curLat,l.curLon,{lat:l.toLat,lon:l.toLon},p);
+    await db.collection('letters').doc(l.id).update({
+      hops:firebase.firestore.FieldValue.arrayUnion(hop),
+      status:'flying',curLat:hop.toLat,curLon:hop.toLon,nextActionAt:hop.arriveAt});
+    toast(t('loaded')(p.callsign));
+  }catch(e){toast(t('opensky_busy')(e.message));}
+}
+function renderInbox(){
+  const box=$('inboxList');if(!box)return;
+  if(!S.inbox.length){box.innerHTML=`<div class="dim">${t('no_inbox')}</div>`;return;}
+  box.innerHTML=S.inbox.map(l=>{
+    const flown=l.hops.reduce((s,h)=>s+h.seg,0);
+    return`<div class="note"><div class="stamp">📮</div>
+      <div class="from">${t('from')}: ${l.fromName} · ${l.fromCity}</div>
+      <div class="route">${t('flew')(flown,l.hops.length,l.hops.map(h=>h.callsign).join(' → '))}</div>
+      <div class="txt">${esc(l.text)}</div></div>`;
+  }).join('');
+}
+const esc=s=>(s||'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+/* ============ world map ============ */
+const wm=$('wmap'),wctx=wm.getContext('2d');
+function drawWorld(){
+  const W=wm.width,H=wm.height;
+  wctx.clearRect(0,0,W,H);
+  const cw=W/LAND.W,ch=H/LAND.H;
+  wctx.fillStyle='#141414';
+  for(let j=0;j<LAND.H;j++){const bits=BigInt('0x'+(LAND.rows[j]||'0'));
+    for(let i=0;i<LAND.W;i++){if((bits>>BigInt(i))&1n)wctx.fillRect(i*cw+cw*.2,j*ch+ch*.2,cw*.6,ch*.6);}}
+  const px=(lat,lon)=>[lonToX(lon,W),latToY(lat,H)];
+  S.sent.forEach(l=>{
+    wctx.strokeStyle=l.status==='delivered'?'#3E9B5F':'#DF3B3B';wctx.lineWidth=2;wctx.setLineDash([4,4]);
+    wctx.beginPath();
+    let[sx,sy]=px(l.fromLat,l.fromLon);wctx.moveTo(sx,sy);
+    l.hops.forEach(h=>{const[hx,hy]=px(h.toLat,h.toLon);wctx.lineTo(hx,hy);});
+    wctx.stroke();wctx.setLineDash([]);
+    const[ex,ey]=px(l.curLat,l.curLon);
+    wctx.fillStyle='#DF3B3B';wctx.fillRect(ex-4,ey-4,8,8);
+  });
+  S.inbox.forEach(l=>{const[x,y]=px(l.fromLat,l.fromLon);
+    wctx.fillStyle='#F2C230';wctx.fillRect(x-5,y-5,10,10);
+    wctx.strokeStyle='#141414';wctx.strokeRect(x-5,y-5,10,10);});
+  if(S.lat!=null){const[x,y]=px(S.lat,S.lon);
+    wctx.fillStyle='#fff';wctx.fillRect(x-5,y-5,10,10);
+    wctx.strokeStyle='#141414';wctx.lineWidth=2;wctx.strokeRect(x-5,y-5,10,10);
+    wctx.font='9px Silkscreen';wctx.fillStyle='#141414';wctx.textAlign='center';wctx.fillText('YOU',x,y-9);}
+}
+drawWorld();
+
+/* ============ SKY BINGO (Tambola) ============ */
+const TPOOL=[
+  {k:'alt_hi',en:'Above 10 km ⬆',hi:'10 km se upar ⬆'},
+  {k:'alt_lo',en:'Below 4 km ⬇',hi:'4 km se neeche ⬇'},
+  {k:'heli',en:'Below 1.5 km 🚁',hi:'1.5 km se neeche 🚁'},
+  {k:'fast',en:'900+ km/h ⚡',hi:'900+ km/h ⚡'},
+  {k:'slow',en:'Under 500 km/h 🐢',hi:'500 se kam km/h 🐢'},
+  {k:'east',en:'Eastbound →',hi:'Purv →'},
+  {k:'west',en:'← Westbound',hi:'← Pashchim'},
+  {k:'north',en:'↑ Northbound',hi:'↑ Uttar'},
+  {k:'south',en:'↓ Southbound',hi:'↓ Dakshin'},
+  {k:'close',en:'Within 30 km 🎯',hi:'30 km ke andar 🎯'},
+  {k:'intl',en:'Foreign-registered 🌍',hi:'Videshi plane 🌍'},
+  {k:'cargo',en:'Cargo plane 📦',hi:'Cargo plane 📦'},
+  {k:'g_india',en:'Indian carrier 🪁',hi:'Indian airline 🪁'},
+  {k:'g_euro',en:'European carrier 🏰',hi:'European airline 🏰'},
+  {k:'g_us',en:'N.American carrier 🗽',hi:'American airline 🗽'},
+  {k:'g_asia',en:'Asian carrier 🏮',hi:'Asian airline 🏮'},
+  {k:'g_me3',en:'Emirates/Qatar/Etihad 🏜',hi:'Emirates/Qatar/Etihad 🏜'},
+  {k:'g_lowcost',en:'Low-cost airline 💸',hi:'Budget airline 💸'},
+];
+function cellMatch(k,p){
+  switch(k){
+    case'alt_hi':return p.alt>10000;case'alt_lo':return p.alt<4000&&p.alt>0;case'heli':return p.alt<1500&&p.alt>0;
+    case'fast':return p.vel*3.6>900;case'slow':return p.vel*3.6<500&&p.vel>30;
+    case'east':return angDiff(p.track,90)<45;case'west':return angDiff(p.track,270)<45;
+    case'north':return angDiff(p.track,0)<45;case'south':return angDiff(p.track,180)<45;
+    case'close':return p.dist<30;
+    case'intl':return S.country&&p.country&&p.country!==S.country;
+    case'cargo':return inGrp(p.callsign,'cargo');
+    case'g_india':return inGrp(p.callsign,'india');case'g_euro':return inGrp(p.callsign,'euro');
+    case'g_us':return inGrp(p.callsign,'us');case'g_asia':return inGrp(p.callsign,'asia');
+    case'g_me3':return inGrp(p.callsign,'me3');case'g_lowcost':return inGrp(p.callsign,'lowcost');
+  }return false;
+}
+function genCard(seed){
+  let s=seed;const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+  const pool=[...TPOOL].sort(()=>rnd()-.5);
+  return pool.slice(0,15).map(c=>c.k);
+}
+function roomRef(code){return db.collection('rooms').doc(code);}
+$('btnRoomCreate').onclick=async()=>{
+  const code=Array.from({length:4},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random()*23)]).join('');
+  await roomRef(code).set({host:S.uid,createdAt:now(),winner:null,
+    players:{[S.uid]:{name:S.me.name,seed:Math.floor(Math.random()*1e9),marks:[]}}});
+  joinRoom(code);
+};
+$('btnRoomJoin').onclick=async()=>{
+  const code=$('roomCode').value.trim().toUpperCase();
+  if(code.length!==4){toast(t('code4'));return;}
+  const doc=await roomRef(code).get();
+  if(!doc.exists){toast(t('room_404')(code));return;}
+  if(!doc.data().players[S.uid])
+    await roomRef(code).update({['players.'+S.uid]:{name:S.me.name,seed:Math.floor(Math.random()*1e9),marks:[]}});
+  joinRoom(code);
+};
+function joinRoom(code){
+  S.room=code;$('tlobby').style.display='none';$('tgame').style.display='';
+  $('tRoomLbl').textContent='ROOM '+code;
+  if(S.roomUnsub)S.roomUnsub();
+  S.roomUnsub=roomRef(code).onSnapshot(doc=>{
+    if(!doc.exists)return;
+    const d=doc.data(),me=d.players[S.uid];
+    if(me){S.card=genCard(me.seed);S.marks=me.marks||[];renderCard();}
+    renderPlayers(d);
+    if(d.winner){
+      const w=d.players[d.winner];
+      $('tWin').innerHTML=`<div class="tag ${d.winner===S.uid?'yl':'gr'}" style="font-size:11px;margin-top:10px">🏆 ${d.winner===S.uid?t('you_won'):t('won')(w.name)}</div>`;
+      if(d.winner===S.uid&&!S._rewarded){S._rewarded=true;S.stamps+=3;renderStamps();
+        db.collection('users').doc(S.uid).update({stamps:S.stamps}).catch(()=>{});
+        flash('🏆',t('win_t'),t('win_sub'),t('winner'));}
+    }
+  });
+}
+$('btnRoomLeave').onclick=()=>{if(S.roomUnsub)S.roomUnsub();S.room=null;S._rewarded=false;
+  $('tlobby').style.display='';$('tgame').style.display='none';$('tPlayers').innerHTML=`<div class="dim">${t('join_first')}</div>`;$('tWin').innerHTML='';};
+function renderCard(){
+  const g=$('tcard');g.innerHTML='';
+  S.card.forEach((k,i)=>{
+    const c=TPOOL.find(x=>x.k===k);
+    const d=document.createElement('div');d.className='tcell'+(S.marks.includes(i)?' hit':'');
+    d.textContent=LANG==='hi'?c.hi:c.en;g.appendChild(d);
+  });
+}
+function renderPlayers(d){
+  const box=$('tPlayers');box.innerHTML='';
+  Object.entries(d.players).forEach(([uid,p])=>{
+    const row=document.createElement('div');row.className='player';
+    row.innerHTML=`<b>${p.name}${uid===S.uid?' ('+t('tum')+')':''}</b><span>${(p.marks||[]).length}/15 ✖</span>`;
+    box.appendChild(row);
+  });
+}
+async function tambolaCheck(){
+  if(!S.room||!S.card)return;
+  const fresh=[...S.marks];
+  S.planes.forEach(p=>{
+    S.card.forEach((k,i)=>{if(!fresh.includes(i)&&cellMatch(k,p))fresh.push(i);});
+  });
+  if(fresh.length!==S.marks.length){
+    S.marks=fresh;renderCard();beep();
+    await roomRef(S.room).update({['players.'+S.uid+'.marks']:fresh}).catch(()=>{});
+    for(let r=0;r<3;r++){
+      if([0,1,2,3,4].every(c=>fresh.includes(r*5+c))){
+        await db.runTransaction(async tr=>{
+          const doc=await tr.get(roomRef(S.room));
+          if(!doc.data().winner)tr.update(roomRef(S.room),{winner:S.uid});
+        }).catch(()=>{});
+        break;
+      }
+    }
+  }
+}
+
+/* ============ boot ============ */
+(function boot(){
+  applyLang();
+  const cfg=getCfg();
+  if(cfg)initFirebase(cfg);else showSetup('cfg');
+})();
+</script>
+</body>
+</html>
